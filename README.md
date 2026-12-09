@@ -62,7 +62,7 @@ another colour.
 | File | What it does |
 |---|---|
 | [snippets/color-priority-match.liquid](snippets/color-priority-match.liquid) | Says whether a product is in the priority colour group |
-| [sections/main-collection-product-grid.liquid](sections/main-collection-product-grid.liquid) | Dawn's grid, changed to load up to 250 products and print them red first |
+| [sections/main-collection-product-grid.liquid](sections/main-collection-product-grid.liquid) | Dawn's grid, changed to load up to 250 products and print them red first, plus a few CSS rules that keep the pager on one line on phones |
 | [assets/color-priority-pagination.js](assets/color-priority-pagination.js) | The `<color-priority-pagination>` element: page switching, pager, URL and Back button |
 | [templates/collection.json](templates/collection.json) | Products per page set to 20 |
 | [scripts/generate-products.js](scripts/generate-products.js) | Builds the test data (fixed seed, so the output is always the same) |
@@ -130,9 +130,10 @@ The script opens `?pg=1` to `?pg=10` and prints a PASS / FAIL report. It checks:
 - the `Redwood` decoys come after the red group
 - sorting Z-A keeps red first, and each group is reversed
 - the Color = Red filter shows 31 products over 2 pages, Back works, and changing the sort returns to page 1
+- on a 390px and a 320px wide phone the pager stays on one line on all 10 pages, with no sideways scrolling
 - no JavaScript errors
 
-Last run against the uploaded theme: **33 of 33 checks passed**.
+Last run against the uploaded theme: **37 of 37 checks passed**.
 
 ## Screenshots
 
@@ -152,6 +153,19 @@ Taken with `npm run screenshots` into [docs/screenshots/](docs/screenshots/).
 Unpublished theme "Valentine red-first" on the development store (the store is password protected):
 
 <https://jtestingground.myshopify.com/collections/valentine-sale?preview_theme_id=162130821258>
+
+The storefront password is provided separately.
+
+## Theme check
+
+`shopify theme check` reports 35,035 issues, and **this work adds 0 new ones**: the count was 35,035 before the
+changes and 35,035 after, compared issue by issue. All of them come from stock Dawn, not from the files in this
+project:
+
+- 35,006 `MatchingTranslations` errors in `locales/*.schema.json` (keys missing from the non-English files)
+- 29 more in stock Dawn files (27 warnings and 2 errors, mostly `UnusedDocParam`)
+
+`.theme-check.yml` makes Theme Check skip `node_modules`, `scripts`, `test-data` and `docs`.
 
 ## Limitations
 
