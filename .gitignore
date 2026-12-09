@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Secrets: storefront / theme-access passwords live here, never in git
+.env
+.env.*
+*.password
+
+# Test and tool output
+playwright-report/
+test-results/
+*.log
+
+# OS / editor
+.DS_Store
