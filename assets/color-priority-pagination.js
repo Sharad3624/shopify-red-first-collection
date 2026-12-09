@@ -67,7 +67,8 @@ class ColorPriorityPagination extends HTMLElement {
     // tells it nothing changed, so it leaves the grid alone.
     window.history.pushState({ searchParams: filters.toString() }, '', this.urlForPage(page));
     this.showPage(page);
-    document.getElementById('ProductGridContainer').scrollIntoView({ behavior: 'smooth' });
+    Array.from(this.cards[(page - 1) * this.pageSize].querySelectorAll('a')).find((a) => a.offsetWidth)?.focus({ preventScroll: true }); // first visible link
+    document.getElementById('ProductGridContainer').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
   // Draw the page links with Dawn's own pagination classes, so they look like the theme.
