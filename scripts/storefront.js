@@ -41,10 +41,11 @@ async function openCollection(page, query = '') {
     await page.goto(url);
   }
 
+  await page.waitForSelector('#product-grid');
+  await page.waitForLoadState('load');
   // Two Shopify overlays sit over the bottom of the page and block clicks: the cookie banner and the
   // "preview bar" that unpublished themes get. Neither is part of the theme, so hide them for the tests.
   await page.addStyleTag({ content: '#PBarNextFrameWrapper, #shopify-pc__banner { display: none !important; }' });
-  await page.waitForSelector('#product-grid');
 }
 
 module.exports = { launchBrowser, openCollection };

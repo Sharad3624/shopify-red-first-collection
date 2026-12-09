@@ -155,6 +155,30 @@ async function checkColourFilter(page, products) {
   check('changing sort on page 2 goes back to page 1', !page.url().includes('pg='), page.url());
 }
 
+// The pager can have up to 9 items (previous, 1, ..., n-1, n, n+1, ..., 10, next). On a phone they must stay
+// on one line and must not push the page sideways. Steps through all 10 pages with the "next" arrow.
+async function checkPagerFitsNarrowScreens(browser) {
+  for (const width of [390, 320]) {
+    const page = await (await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true })).newPage();
+    await openCollection(page);
+    const wrapped = [];
+    const sideways = [];
+    for (let n = 1; n <= PAGES; n++) {
+      const pager = await page.evaluate(() => {
+        const items = [...document.querySelectorAll('color-priority-pagination .pagination__list > li')];
+        return { rows: new Set(items.map((li) => li.offsetTop)).size, sideways: document.documentElement.scrollWidth > window.innerWidth };
+      });
+      if (pager.rows > 1) wrapped.push(n);
+      if (pager.sideways) sideways.push(n);
+      // In this markup the class "pagination__item--prev" is the arrow that goes to the NEXT page (as in Dawn).
+      if (n < PAGES) await page.locator('color-priority-pagination a.pagination__item--prev').click();
+    }
+    check(`${width}px wide: pager stays on one line on all ${PAGES} pages`, wrapped.length === 0, `wrapped on pages ${wrapped.join(', ')}`);
+    check(`${width}px wide: no sideways scrolling on any page`, sideways.length === 0, `overflow on pages ${sideways.join(', ')}`);
+    await page.context().close();
+  }
+}
+
 (async () => {
   const browser = await launchBrowser();
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
@@ -166,6 +190,7 @@ async function checkColourFilter(page, products) {
     const products = await checkDecoys(page, seen);
     await checkSort(page);
     await checkColourFilter(page, products);
+    await checkPagerFitsNarrowScreens(browser);
     check('no JavaScript errors on the page', problems.length === 0, problems.join(' | '));
   } finally {
     await browser.close();
