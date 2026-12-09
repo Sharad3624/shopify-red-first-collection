@@ -65,10 +65,6 @@ another colour.
 | [sections/main-collection-product-grid.liquid](sections/main-collection-product-grid.liquid) | Dawn's grid, changed to load up to 250 products and print them red first, plus a few CSS rules that keep the pager on one line on phones |
 | [assets/color-priority-pagination.js](assets/color-priority-pagination.js) | The `<color-priority-pagination>` element: page switching, pager, URL and Back button |
 | [templates/collection.json](templates/collection.json) | Products per page set to 20 |
-| [scripts/generate-products.js](scripts/generate-products.js) | Builds the test data (fixed seed, so the output is always the same) |
-| [test-data/](test-data/) | Import CSVs and `expected-order.csv`, the answer key for the tests |
-| [scripts/verify.js](scripts/verify.js) | Automated browser check |
-| [scripts/screenshots.js](scripts/screenshots.js) | Takes the screenshots below |
 
 ### Theme settings
 
@@ -85,15 +81,14 @@ Turn the first one off and the section behaves like stock Dawn.
 
 ## Setup
 
-### 1. Test data
+### 1. Products and collection
 
-1. Shopify admin, **Products**, **Import**, and upload `test-data/valentine-products.csv`.
-   Use `valentine-products-no-images.csv` if you do not want images fetched from placehold.co.
-2. **Products**, **Collections**, **Create collection**: title `Valentine Sale`, type **Automated**,
-   condition **Product tag** *is equal to* `valentine-sale`.
-3. Set the collection's sort order to **Product title A-Z**. The handle must be `valentine-sale`.
-
-To rebuild the CSVs: `node scripts/generate-products.js`.
+1. The store needs products whose variants use an option named **Color** (or **Colour**), with values such as
+   `Red`, `Dark Red`, `Red/Black` and other colours. Those option values decide which products count as red.
+2. **Products**, **Collections**, **Create collection**: title `Valentine Sale`. The handle must be `valentine-sale`.
+   Add the products with any condition you like (for example **Product tag** *is equal to* `valentine-sale`).
+3. Choose the collection's sort order (for example **Product title A-Z**). Red products come first, and both
+   groups keep this order.
 
 ### 2. Theme
 
@@ -108,36 +103,9 @@ shopify theme push --store <your-store>.myshopify.com --unpublished         # up
 A password-protected store also needs its storefront password for `theme dev`
 (`--store-password` or the `SHOPIFY_FLAG_STORE_PASSWORD` environment variable).
 
-## Run the verification
-
-You need Node 22.9 or newer and Chrome (or the Playwright browser).
-
-```sh
-npm install
-cp .env.example .env     # then edit .env: store URL, preview theme id, storefront password
-npm run verify
-```
-
-`.env` is ignored by git. For a local dev server use `VERIFY_BASE_URL=http://127.0.0.1:9292`.
-For an uploaded theme use the store URL and set `VERIFY_PREVIEW_THEME_ID`.
-
-The script opens `?pg=1` to `?pg=10` and prints a PASS / FAIL report. It checks:
-
-- exactly 20 products on every page, with the correct page marked as current
-- 200 different products across the 10 pages
-- the order equals `test-data/expected-order.csv` exactly
-- only the 35 red products are flagged as priority products
-- the `Redwood` decoys come after the red group
-- sorting Z-A keeps red first, and each group is reversed
-- the Color = Red filter shows 31 products over 2 pages, Back works, and changing the sort returns to page 1
-- on a 390px and a 320px wide phone the pager stays on one line on all 10 pages, with no sideways scrolling
-- no JavaScript errors
-
-Last run against the uploaded theme: **37 of 37 checks passed**.
-
 ## Screenshots
 
-Taken with `npm run screenshots` into [docs/screenshots/](docs/screenshots/).
+Desktop (1440px) and mobile (390px) screenshots of the preview theme, in [docs/screenshots/](docs/screenshots/).
 
 | | Desktop 1440px | Mobile 390px |
 |---|---|---|
@@ -165,7 +133,7 @@ project:
 - 35,006 `MatchingTranslations` errors in `locales/*.schema.json` (keys missing from the non-English files)
 - 29 more in stock Dawn files (27 warnings and 2 errors, mostly `UnusedDocParam`)
 
-`.theme-check.yml` makes Theme Check skip `node_modules`, `scripts`, `test-data` and `docs`.
+`.theme-check.yml` makes Theme Check skip `node_modules` and `docs`.
 
 ## Limitations
 

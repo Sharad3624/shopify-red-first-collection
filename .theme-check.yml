@@ -1,6 +1,4 @@
-# Theme Check settings. Only Liquid and JSON theme files are checked, so skip the tooling and test folders.
+# Theme Check settings. Only Liquid and JSON theme files are checked, so skip the folders that are not theme code.
 ignore:
   - node_modules/**
-  - scripts/**
-  - test-data/**
   - docs/**

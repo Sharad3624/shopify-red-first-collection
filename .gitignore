@@ -6,13 +6,8 @@ node_modules/
 .env.*
 *.password
 
-# Test and tool output
-playwright-report/
-test-results/
+# Logs
 *.log
 
 # OS / editor
 .DS_Store
-
-# ...but keep the placeholder file that documents the variables
-!.env.example
