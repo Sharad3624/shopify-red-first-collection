@@ -13,3 +13,6 @@ test-results/
 
 # OS / editor
 .DS_Store
+
+# ...but keep the placeholder file that documents the variables
+!.env.example
