@@ -126,9 +126,14 @@ async function checkColourFilter(page, products) {
   const byHandle = new Map(products.map((p) => [p.handle, p]));
   const redFiltered = expectedHandles.filter((h) => colours(byHandle.get(h)).includes('red'));
 
-  await page.locator('#FacetFiltersForm details.js-filter summary', { hasText: /colou?r/i }).first().click();
-  await checkbox.check({ force: true });
+  // Open the filter group that holds the Red checkbox (found by its input, not by its label text).
+  const group = page.locator('#FacetFiltersForm details.js-filter', { has: page.locator('input[name="filter.v.option.color"][value="Red"]') });
+  await group.locator('summary').click();
+  // The input itself is visually hidden, so click its label like a shopper would.
+  await checkbox.locator('xpath=..').click();
   await waitForGridSize(page, redFiltered.length);
+  // Dawn lays an invisible overlay over the page while a dropdown is open; close it like a shopper would.
+  await group.locator('summary').click();
 
   let shown = await visibleHandles(page);
   check(`colour filter Red: ${redFiltered.length} products, first page correct`, same(shown, redFiltered.slice(0, PAGE_SIZE)), firstDifference(shown, redFiltered.slice(0, PAGE_SIZE)));
