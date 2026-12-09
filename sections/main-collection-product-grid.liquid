@@ -212,7 +212,8 @@
                       metafield: section.settings.color_priority_metafield
                     -%}
                   {%- endcapture -%}
-                  {%- if is_priority_product == 'true' -%}
+                  {%- comment -%} `contains`, not `==`: the render output can carry stray whitespace around "true". {%- endcomment -%}
+                  {%- if is_priority_product contains 'true' -%}
                     {%- assign priority_ids = priority_ids | append: product.id | append: ',' -%}
                   {%- endif -%}
                 {%- endfor -%}

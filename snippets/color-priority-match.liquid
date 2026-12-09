@@ -1,9 +1,10 @@
 {% doc %}
   Decides whether a product belongs to the "priority colour" group (red by default).
-  Outputs the word `true` on a match and nothing otherwise, so callers use it like this:
+  Outputs the word `true` on a match and nothing otherwise (possibly with stray whitespace around it,
+  so test with `contains`, not `==`). Callers use it like this:
 
     {%- capture is_priority -%}{%- render 'color-priority-match', product: product -%}{%- endcapture -%}
-    {%- if is_priority == 'true' -%} ... {%- endif -%}
+    {%- if is_priority contains 'true' -%} ... {%- endif -%}
 
   Matching is case-insensitive and whole-word:
     "Red", "Dark Red" and "Red/Black" match `Red`. "Redwood" does not.
