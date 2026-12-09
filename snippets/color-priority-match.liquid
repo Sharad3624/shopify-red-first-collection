@@ -1,0 +1,77 @@
+{% doc %}
+  Decides whether a product belongs to the "priority colour" group (red by default).
+  Outputs the word `true` on a match and nothing otherwise, so callers use it like this:
+
+    {%- capture is_priority -%}{%- render 'color-priority-match', product: product -%}{%- endcapture -%}
+    {%- if is_priority == 'true' -%} ... {%- endif -%}
+
+  Matching is case-insensitive and whole-word:
+    "Red", "Dark Red" and "Red/Black" match `Red`. "Redwood" does not.
+
+  The colour is read from the product data, never from product IDs or titles:
+    1. every value of the variant option(s) named in `option_names` (e.g. Color), then
+    2. optionally a metafield (text, list of text, or a metaobject with a label/name field).
+
+  @param {product} product - The product to test.
+  @param {string} [colors] - Comma-separated colour names that count as a match. Defaults to `Red`.
+  @param {string} [option_names] - Comma-separated variant option names that hold the colour. Defaults to `Color, Colour`.
+  @param {string} [metafield] - Fallback metafield as `namespace.key`. Defaults to `custom.color`.
+{% enddoc %}
+{%- liquid
+  assign target_colors = colors | default: 'Red' | split: ','
+  assign option_name_list = option_names | default: 'Color, Colour' | split: ','
+  assign metafield_path = metafield | default: 'custom.color' | split: '.'
+
+  # Turn "Color, Colour" into ",color,colour," so an option name can be looked up with `contains`.
+  assign wanted_option_names = ','
+  for option_name in option_name_list
+    assign wanted_name = option_name | strip | downcase
+    assign wanted_option_names = wanted_option_names | append: wanted_name | append: ','
+  endfor
+
+  # Collect every colour text we can find into one string. " # " separates the values so that
+  # a multi-word colour such as "dark red" can never match across two different values.
+  assign raw_values = ' # '
+
+  # 1. Values of the variant option(s) called Color / Colour.
+  for option in product.options_with_values
+    assign option_key = ',' | append: option.name | strip | downcase | append: ','
+    if wanted_option_names contains option_key
+      for value in option.values
+        # An option value is either a plain string or an object with a name, so cover both.
+        assign value_text = value.name | default: value
+        assign raw_values = raw_values | append: value_text | append: ' # '
+      endfor
+    endif
+  endfor
+
+  # 2. Fallback: the colour metafield, if the store has one.
+  assign colour_metafield = product.metafields[metafield_path.first][metafield_path.last]
+  if colour_metafield != blank
+    if colour_metafield.type contains 'list'
+      for item in colour_metafield.value
+        # A metaobject exposes its text through a label or name field; a plain string is used as is.
+        assign item_text = item.label.value | default: item.name.value | default: item
+        assign raw_values = raw_values | append: item_text | append: ' # '
+      endfor
+    else
+      assign item_text = colour_metafield.value.label.value | default: colour_metafield.value.name.value | default: colour_metafield.value
+      assign raw_values = raw_values | append: item_text | append: ' # '
+    endif
+  endif
+
+  # Lower-case everything and turn separators into spaces, so "Red/Black" becomes "red black".
+  assign haystack = raw_values | downcase | replace: '/', ' ' | replace: ',', ' ' | replace: ';', ' ' | replace: '|', ' ' | replace: '&', ' ' | replace: '+', ' ' | replace: '-', ' ' | replace: '_', ' ' | replace: '(', ' ' | replace: ')', ' '
+
+  # Whole-word match: look for " red " (with spaces on both sides) so "redwood" cannot match.
+  for target_color in target_colors
+    assign color_word = target_color | strip | downcase
+    if color_word != ''
+      assign needle = ' ' | append: color_word | append: ' '
+      if haystack contains needle
+        echo 'true'
+        break
+      endif
+    endif
+  endfor
+-%}
