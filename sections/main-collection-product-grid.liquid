@@ -59,6 +59,26 @@
     color-priority-pagination {
       display: block;
     }
+
+    /*
+      Phones: the pager can show 9 items (arrows, 1, ..., n-1, n, n+1, ..., last). Dawn gives each item a fixed
+      4.4rem plus a 1rem gap, which is wider than a phone, so the last arrow wrapped onto a second line.
+      Here the items may shrink (never below 2.4rem) and the gap is smaller. Only our pager is affected.
+    */
+    color-priority-pagination .pagination__list {
+      flex-wrap: nowrap;
+    }
+
+    color-priority-pagination .pagination__list > li {
+      flex: 0 1 4.4rem;
+      min-width: 2.4rem;
+    }
+
+    @media screen and (max-width: 749px) {
+      color-priority-pagination .pagination__list > li:not(:last-child) {
+        margin-right: 0.4rem;
+      }
+    }
   {%- endif -%}
 {%- endstyle -%}
 
