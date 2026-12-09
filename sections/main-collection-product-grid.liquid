@@ -323,20 +323,7 @@
                   Sits inside #ProductGridContainer on purpose: when Dawn's filters replace that container,
                   the element is created again and sets itself up for the new results.
                 {%- endcomment -%}
-                {%- comment -%}
-                  The "{number}" placeholder is swapped for the real page number in JS.
-                  It is assigned in a tag because a "}" inside {{ ... }} ends the output early.
-                {%- endcomment -%}
-                {%- assign page_label_template = 'general.pagination.page' | t: number: '{number}' -%}
-                <color-priority-pagination
-                  data-page-size="{{ section.settings.products_per_page }}"
-                  data-label="{{ 'general.pagination.label' | t | escape }}"
-                  data-label-page="{{ page_label_template | escape }}"
-                  data-label-previous="{{ 'general.pagination.previous' | t | escape }}"
-                  data-label-next="{{ 'general.pagination.next' | t | escape }}"
-                >
-                  <template>{{- 'icon-caret.svg' | inline_asset_content -}}</template>
-                </color-priority-pagination>
+                <color-priority-pagination data-page-size="{{ section.settings.products_per_page }}"></color-priority-pagination>
               {%- elsif paginate.pages > 1 -%}
                 {% render 'pagination', paginate: paginate, anchor: '' %}
               {%- endif -%}
