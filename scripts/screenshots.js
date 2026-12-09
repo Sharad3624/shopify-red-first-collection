@@ -28,7 +28,8 @@ async function loadAllImages(page) {
   const browser = await launchBrowser();
 
   for (const [device, viewport] of Object.entries(VIEWPORTS)) {
-    const page = await (await browser.newContext({ viewport, isMobile: device === 'mobile', hasTouch: device === 'mobile' })).newPage();
+    // reducedMotion switches off Dawn's scroll-reveal fade, which would leave lower rows half transparent.
+    const page = await (await browser.newContext({ viewport, isMobile: device === 'mobile', hasTouch: device === 'mobile', reducedMotion: 'reduce' })).newPage();
     for (const { name, query } of SHOTS) {
       await openCollection(page, query);
       // The filtered shot only makes sense if the store really filtered something.
