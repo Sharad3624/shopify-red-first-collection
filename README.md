@@ -14,6 +14,21 @@ Built with Liquid and plain JavaScript only. No app, no Admin API, no backend.
 - Two decoys, `Redwood`, are not red and must not be treated as red.
 - Page 1 must start with red products, and paging must carry on correctly after that.
 
+## Requirements checklist
+
+| Requirement | How it is met |
+|---|---|
+| Page 1 starts with red products | The section prints the red products first, then the rest ([How the solution works](#how-the-solution-works)) |
+| Paging carries on correctly after the red group | All 200 products stay reachable in 10 pages of 20. The red group ends in the middle of page 2 |
+| Inside each group the collection's own order (title A-Z) is kept | Two passes over the collection in its own order, with no sorting code |
+| Red means the `Color` option: `Red`, `Dark Red`, `Red`/`Black` | Whole-word match on `red` in [snippets/color-priority-match.liquid](snippets/color-priority-match.liquid) |
+| The `Redwood` decoys are not red | `redwood` is a different word from `red`, so it does not match |
+| No product IDs or titles in the code | Red is detected from the product's option values ([How red is detected](#how-red-is-detected)) |
+| Filters and sorting still work | Dawn re-renders the grid, a new pager is created and the list goes back to page 1 |
+| Liquid and plain JavaScript only | No app, no Admin API, no backend |
+| Delivered without touching the live theme | Pushed as an unpublished theme (see [Setup](#setup)) |
+| Screenshots of the result | Desktop and mobile, in [docs/screenshots/](docs/screenshots/) |
+
 ## Why Liquid alone cannot do this across pages
 
 `{% paginate collection.products by 20 %}` runs before any Liquid in the page. The server hands the template
@@ -56,6 +71,12 @@ There are no product IDs or titles in the code.
 
 The colour, the option names and the metafield are theme settings (below), so the same code can prioritise
 another colour.
+
+A product added to the collection with Color = Red appears in the red group on the next page load, with no code or
+settings change.
+
+**31 vs 35.** The storefront filter Color = Red matches only the exact value `Red`, so it shows 31 products
+(28 `Red` and 3 `Red`/`Black`). The theme also counts the 4 `Dark Red` products as red, which makes the 35 in the red group.
 
 ## Files
 
@@ -126,14 +147,7 @@ The storefront password is provided separately.
 
 ## Theme check
 
-`shopify theme check` reports 35,035 issues, and **this work adds 0 new ones**: the count was 35,035 before the
-changes and 35,035 after, compared issue by issue. All of them come from stock Dawn, not from the files in this
-project:
-
-- 35,006 `MatchingTranslations` errors in `locales/*.schema.json` (keys missing from the non-English files)
-- 29 more in stock Dawn files (27 warnings and 2 errors, mostly `UnusedDocParam`)
-
-`.theme-check.yml` makes Theme Check skip `node_modules` and `docs`.
+`shopify theme check`: this work adds 0 new issues. The ones it reports come from stock Dawn.
 
 ## Limitations
 
@@ -148,3 +162,9 @@ project:
 - **Bigger catalogues need a real reorder.** The Admin API mutation `collectionReorderProducts` can store a
   red-first order on a collection with a manual sort order. That needs an app or a script outside the theme,
   which is why it is not used here.
+- **Pager labels are English only.** "Previous page", "Next page" and "Page N" are written in the script, so they
+  are not translated.
+
+## Credit
+
+Based on Shopify's [Dawn](https://github.com/Shopify/dawn) theme (MIT licence).
