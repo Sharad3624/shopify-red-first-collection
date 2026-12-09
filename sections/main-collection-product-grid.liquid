@@ -22,6 +22,21 @@
   <script src="{{ 'quick-order-list.js' | asset_url }}" defer="defer"></script>
 {%- endif -%}
 
+{%- liquid
+  # ---- Valentine colour priority: pick the mode -------------------------------------------------
+  # Shopify runs `paginate` BEFORE Liquid, so with 20 products per page Liquid only ever sees the
+  # current page and cannot pull a red product from page 9 up to page 1.
+  # So, when the whole collection fits in one request (Shopify's maximum is 250), we load all of it,
+  # order it here (red first), and JavaScript then shows it 20 at a time.
+  assign max_products_per_request = 250
+  assign color_priority_active = false
+  assign paginate_by = section.settings.products_per_page
+  if section.settings.color_priority_enabled and collection.products_count <= max_products_per_request
+    assign color_priority_active = true
+    assign paginate_by = max_products_per_request
+  endif
+-%}
+
 {%- style -%}
   .section-{{ section.id }}-padding {
     padding-top: {{ section.settings.padding_top | times: 0.75 | round: 0 }}px;
@@ -34,14 +49,45 @@
       padding-bottom: {{ section.settings.padding_bottom }}px;
     }
   }
+
+  {%- if color_priority_active -%}
+    /* Cards on other pages are rendered but hidden; the JavaScript pager shows the right 20. */
+    .color-priority-hidden {
+      display: none;
+    }
+
+    color-priority-pagination {
+      display: block;
+    }
+  {%- endif -%}
 {%- endstyle -%}
+
+{%- if color_priority_active -%}
+  {{ 'component-pagination.css' | asset_url | stylesheet_tag }}
+  <script src="{{ 'color-priority-pagination.js' | asset_url }}" defer="defer"></script>
+  {%- comment -%} Without JavaScript there is no pager, so show every product instead of hiding them. {%- endcomment -%}
+  <noscript>
+    <style>
+      .color-priority-hidden {
+        display: revert;
+      }
+    </style>
+  </noscript>
+{%- endif -%}
 
 <collection-component
   view-event-payload="{{ collection | standard_event_data: 'view' | escape }}"
   data-collection-id="{{ collection.id }}"
 >
   <div class="section-{{ section.id }}-padding gradient color-{{ section.settings.color_scheme }}">
-    {%- paginate collection.products by section.settings.products_per_page -%}
+    {%- paginate collection.products by paginate_by -%}
+      {%- if request.design_mode and section.settings.color_priority_enabled and color_priority_active == false -%}
+        <p class="page-width caption-large" role="status">
+          Valentine colour priority is off: this collection has {{ collection.products_count }} products and the limit
+          is {{ max_products_per_request }}. Dawn's normal pagination is used instead.
+        </p>
+      {%- endif -%}
+
       {% comment %} Sort is the first tabbable element when filter type is vertical {% endcomment %}
       {%- if section.settings.enable_sorting and section.settings.filter_type == 'vertical' -%}
         <facet-filters-form class="facets facets-vertical-sort page-width small-hide">
@@ -146,6 +192,32 @@
               class="collection{% if section.settings.filter_type != 'vertical' %} page-width{% endif %}"
             >
               <div class="loading-overlay gradient"></div>
+
+              {%- liquid
+                assign passes = 1
+                assign priority_ids = ','
+              -%}
+              {%- if color_priority_active -%}
+                {%- assign passes = 2 -%}
+                {%- comment -%}
+                  Loop 1: ask the snippet once per product and remember the IDs of the priority (red) ones
+                  as a comma-separated string like ",123,456,". Nothing is printed here.
+                {%- endcomment -%}
+                {%- for product in collection.products -%}
+                  {%- capture is_priority_product -%}
+                    {%- render 'color-priority-match',
+                      product: product,
+                      colors: section.settings.color_priority_colors,
+                      option_names: section.settings.color_priority_option_names,
+                      metafield: section.settings.color_priority_metafield
+                    -%}
+                  {%- endcapture -%}
+                  {%- if is_priority_product == 'true' -%}
+                    {%- assign priority_ids = priority_ids | append: product.id | append: ',' -%}
+                  {%- endif -%}
+                {%- endfor -%}
+              {%- endif -%}
+
               <ul
                 id="product-grid"
                 data-id="{{ section.id }}"
@@ -156,37 +228,90 @@
                 "
               >
                 {% assign skip_card_product_styles = false %}
-                {%- for product in collection.products -%}
-                  {% assign lazy_load = false %}
-                  {%- if forloop.index > 2 -%}
-                    {%- assign lazy_load = true -%}
-                  {%- endif -%}
-                  <li
-                    class="grid__item{% if settings.animations_reveal_on_scroll %} scroll-trigger animate--slide-in{% endif %}"
-                    {% if settings.animations_reveal_on_scroll %}
-                      data-cascade
-                      style="--animation-order: {{ forloop.index }};"
-                    {% endif %}
-                  >
-                    {% render 'card-product',
-                      card_product: product,
-                      media_aspect_ratio: section.settings.image_ratio,
-                      image_shape: section.settings.image_shape,
-                      show_secondary_image: section.settings.show_secondary_image,
-                      show_vendor: section.settings.show_vendor,
-                      show_rating: section.settings.show_rating,
-                      lazy_load: lazy_load,
-                      skip_styles: skip_card_product_styles,
-                      quick_add: section.settings.quick_add,
-                      section_id: section.id,
-                      product_view_context: 'collection'
-                    %}
-                  </li>
-                  {%- assign skip_card_product_styles = true -%}
+                {%- assign card_index = 0 -%}
+                {%- comment -%}
+                  Loop 2, run in `passes` rounds. With colour priority on there are two rounds:
+                  round 1 prints only priority products, round 2 prints only the rest. Each round walks the
+                  collection in its original order, so both groups keep that order. With it off there is one
+                  round that prints everything, exactly like stock Dawn.
+                {%- endcomment -%}
+                {%- for pass in (1..passes) -%}
+                  {%- for product in collection.products -%}
+                    {%- liquid
+                      assign is_priority = false
+                      if color_priority_active
+                        assign product_token = ',' | append: product.id | append: ','
+                        if priority_ids contains product_token
+                          assign is_priority = true
+                        endif
+                        if pass == 1 and is_priority == false
+                          continue
+                        elsif pass == 2 and is_priority
+                          continue
+                        endif
+                      endif
+
+                      assign card_index = card_index | plus: 1
+
+                      # Position inside its page of products_per_page cards (1, 2, 3 ... 20, then 1 again).
+                      assign page_position = card_index | minus: 1 | modulo: section.settings.products_per_page | plus: 1
+
+                      # Only the first 2 cards load eagerly; the pager makes the first 2 of each later page eager too.
+                      assign lazy_load = false
+                      if card_index > 2
+                        assign lazy_load = true
+                      endif
+
+                      # Everything after the first page is rendered hidden so 200 cards never flash on screen.
+                      assign is_hidden = false
+                      if color_priority_active and card_index > section.settings.products_per_page
+                        assign is_hidden = true
+                      endif
+                    -%}
+                    <li
+                      class="grid__item{% if is_hidden %} color-priority-hidden{% endif %}{% if settings.animations_reveal_on_scroll %} scroll-trigger animate--slide-in{% endif %}"
+                      {% if is_priority %}
+                        data-color-priority="true"
+                      {% endif %}
+                      {% if settings.animations_reveal_on_scroll %}
+                        data-cascade
+                        style="--animation-order: {{ page_position }};"
+                      {% endif %}
+                    >
+                      {% render 'card-product',
+                        card_product: product,
+                        media_aspect_ratio: section.settings.image_ratio,
+                        image_shape: section.settings.image_shape,
+                        show_secondary_image: section.settings.show_secondary_image,
+                        show_vendor: section.settings.show_vendor,
+                        show_rating: section.settings.show_rating,
+                        lazy_load: lazy_load,
+                        skip_styles: skip_card_product_styles,
+                        quick_add: section.settings.quick_add,
+                        section_id: section.id,
+                        product_view_context: 'collection'
+                      %}
+                    </li>
+                    {%- assign skip_card_product_styles = true -%}
+                  {%- endfor -%}
                 {%- endfor -%}
               </ul>
 
-              {%- if paginate.pages > 1 -%}
+              {%- if color_priority_active -%}
+                {%- comment -%}
+                  Sits inside #ProductGridContainer on purpose: when Dawn's filters replace that container,
+                  the element is created again and sets itself up for the new results.
+                {%- endcomment -%}
+                <color-priority-pagination
+                  data-page-size="{{ section.settings.products_per_page }}"
+                  data-label="{{ 'general.pagination.label' | t | escape }}"
+                  data-label-page="{{ 'general.pagination.page' | t: number: '{number}' | escape }}"
+                  data-label-previous="{{ 'general.pagination.previous' | t | escape }}"
+                  data-label-next="{{ 'general.pagination.next' | t | escape }}"
+                >
+                  <template>{{- 'icon-caret.svg' | inline_asset_content -}}</template>
+                </color-priority-pagination>
+              {%- elsif paginate.pages > 1 -%}
                 {% render 'pagination', paginate: paginate, anchor: '' %}
               {%- endif -%}
             </div>
@@ -385,6 +510,38 @@
       "id": "enable_sorting",
       "default": true,
       "label": "t:sections.main-collection-product-grid.settings.enable_sorting.label"
+    },
+    {
+      "type": "header",
+      "content": "Valentine colour priority"
+    },
+    {
+      "type": "checkbox",
+      "id": "color_priority_enabled",
+      "default": true,
+      "label": "Show priority-colour products first",
+      "info": "Needs a collection of 250 products or fewer. Pages are switched with JavaScript (?pg=2)."
+    },
+    {
+      "type": "text",
+      "id": "color_priority_colors",
+      "default": "Red",
+      "label": "Priority colours",
+      "info": "Comma-separated, whole-word match: \"Red\" also matches \"Dark Red\" and \"Red/Black\", but not \"Redwood\"."
+    },
+    {
+      "type": "text",
+      "id": "color_priority_option_names",
+      "default": "Color, Colour",
+      "label": "Colour option names",
+      "info": "Comma-separated names of the variant option that holds the colour."
+    },
+    {
+      "type": "text",
+      "id": "color_priority_metafield",
+      "default": "custom.color",
+      "label": "Colour metafield (optional fallback)",
+      "info": "namespace.key. Can be text, a list of text, or a metaobject with a label or name field."
     },
     {
       "type": "header",
