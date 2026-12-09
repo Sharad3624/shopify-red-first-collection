@@ -16,18 +16,58 @@ Built with Liquid and plain JavaScript only. No app, no Admin API, no backend.
 
 ## Requirements checklist
 
+Each line is a requirement from the brief, in its own words, and how it is met.
+
+### Requirements
+
 | Requirement | How it is met |
 |---|---|
-| Page 1 starts with red products | The section prints the red products first, then the rest ([How the solution works](#how-the-solution-works)) |
-| Paging carries on correctly after the red group | All 200 products stay reachable in 10 pages of 20. The red group ends in the middle of page 2 |
-| Inside each group the collection's own order (title A-Z) is kept | Two passes over the collection in its own order, with no sorting code |
-| Red means the `Color` option: `Red`, `Dark Red`, `Red`/`Black` | Whole-word match on `red` in [snippets/color-priority-match.liquid](snippets/color-priority-match.liquid) |
-| The `Redwood` decoys are not red | `redwood` is a different word from `red`, so it does not match |
-| No product IDs or titles in the code | Red is detected from the product's option values ([How red is detected](#how-red-is-detected)) |
-| Filters and sorting still work | Dawn re-renders the grid, a new pager is created and the list goes back to page 1 |
-| Liquid and plain JavaScript only | No app, no Admin API, no backend |
-| Delivered without touching the live theme | Pushed as an unpublished theme (see [Setup](#setup)) |
-| Screenshots of the result | Desktop and mobile, in [docs/screenshots/](docs/screenshots/) |
+| Red products first, then all others. Each group keeps the collection's original order. | Done. The section walks the collection twice in its own order, red products in round 1 and the rest in round 2, with no sorting code. |
+| All 200 products reachable, 20 per page, 10 pages. | Done. 10 pages of 20, 200 different products. The red group (35) ends in the middle of page 2. |
+| Red detected from product data (Color option, with an optional metafield fallback). | Done. [snippets/color-priority-match.liquid](snippets/color-priority-match.liquid) reads the `Color` / `Colour` option values and, optionally, the `custom.color` metafield. |
+| No hardcoded product IDs. | Done. The IDs of the red products are collected while the page renders and are never written in the code. |
+| New red products are picked up automatically. | Done. A product added to the collection with Color = Red is in the red group on the next page load, with no code or settings change. |
+| "Redwood" decoys must NOT count as red. | Done. The match is on the whole word `red`, and `redwood` is a different word. |
+
+### Rules
+
+| Rule | How it is met |
+|---|---|
+| Liquid + plain JavaScript only, on the Dawn theme. No custom app, no Admin API, no backend. | Done. |
+| Keep the code clean, commented where helpful, and easy to explain line by line. | Done. The script is about 120 lines and the snippet about 80, both commented. |
+| Never publish to the live theme. Only use `shopify theme dev` and `shopify theme push --unpublished`. | Done. Only an unpublished theme was used and the live theme was never touched. |
+
+### Section, snippet and script
+
+| Requirement | How it is met |
+|---|---|
+| Snippet takes `product`, `colors` ("Red"), `option_names` ("Color, Colour") and `metafield` ("custom.color"). | Done. |
+| Snippet outputs "true" on a match and nothing otherwise, for `{% capture %}{% render %}{% endcapture %}`. | Done. Shopify adds stray whitespace around the output, so the section tests it with `contains 'true'`. |
+| Metafield can be text, a list of text, or a metaobject with a label or name field. | Done in the code. The test store has no colour metafield, so this path was not run. |
+| Case-insensitive whole-word match: "Red", "Dark Red" and "Red/Black" match, "Redwood" does not. | Done. |
+| New settings under a "Valentine colour priority" header: enable checkbox (on by default), priority colours, colour option names, colour metafield. | Done. |
+| When enabled and `collection.products_count <= 250`, paginate by 250. Otherwise Dawn's normal behaviour, with a warning only in the theme editor. | Done in the code. The test store has 200 products, so the over-250 fallback was not run. |
+| One loop builds a string of red product IDs. Then the grid is rendered in two passes using the existing `card-product` render. | Done. |
+| `data-color-priority="true"` on red `<li>` items. | Done. |
+| Items after the first `products_per_page` are hidden by a class on the server, and a `<noscript>` style shows all of them. | Done. |
+| Lazy-load cards after the first 2 on each page. | Partly. The first 2 cards of page 1 load eagerly and the rest are lazy. Cards on later pages are lazy too. |
+| Keep Dawn's filters, sorting, product count and scroll animations working. | Done. Filters and sorting are tested. The animation classes are kept. |
+| Products per page set to 20 in `templates/collection.json`. | Done. |
+| Custom element `<color-priority-pagination>` after the grid. Page size from a data attribute. URL parameter `pg`, not `page`. | Done. |
+| Shows only the current page's items and builds the pager with Dawn's pagination classes, taking the caret icon from a `<template>`. | Changed. The pager uses Dawn's classes, but the arrows are plain ‹ › characters, so there is no icon template. |
+| Real hrefs that keep the other parameters, `pushState` on click, `popstate`, scroll to the grid, `aria-current` on the active page, out-of-range page numbers clamped. | Done. |
+| Re-initialises when Dawn's `facets.js` replaces `#ProductGridContainer`, and goes back to page 1 when filters or sort change. | Done. |
+| An old `?page=N` link redirects to `?pg=N`. | **Not included.** The simplified script has no redirect, so `?page=2` shows an empty list. Use `?pg=2`. |
+
+### Deliverables
+
+| Deliverable | Status |
+|---|---|
+| `shopify theme check` shows no new errors. | Done. 0 new issues, see [Theme check](#theme-check). |
+| Playwright check of `?pg=1` to `?pg=10`: 20 items per page, 200 unique handles, order equal to the answer key, Redwood in the non-red group, a colour filter and a sort still work. | Done. 37 of 37 checks passed. The test scripts were removed from the repo afterwards and are in the git history before the commit "Remove local test tooling". |
+| Screenshots in `docs/screenshots/`: desktop 1440px and mobile 390px, pages 1, 2 and 10, plus page 1 with a filter. | Done. [8 images](#screenshots). |
+| `shopify theme push --unpublished` and a preview link. | Done. See [Live preview](#live-preview). |
+| `.gitignore`, small commits, a GitHub repo. | Done. |
 
 ## Why Liquid alone cannot do this across pages
 
@@ -49,7 +89,7 @@ back to page 1. Paging inside a filtered list keeps the filter in the URL next t
 Forward buttons move between pages.
 
 Why `pg` and not `page`: `page` belongs to Shopify's own paginate tag, so `?page=2` would ask the server for
-the second block of 250 products (an empty one). `?page=N` links are redirected to `?pg=N`.
+the second block of 250 products (an empty one).
 
 ## How red is detected
 
@@ -162,6 +202,7 @@ The storefront password is provided separately.
 - **Bigger catalogues need a real reorder.** The Admin API mutation `collectionReorderProducts` can store a
   red-first order on a collection with a manual sort order. That needs an app or a script outside the theme,
   which is why it is not used here.
+- **Old `?page=N` links show an empty list.** Only `?pg=N` is understood. `?page=1` still works.
 - **Pager labels are English only.** "Previous page", "Next page" and "Page N" are written in the script, so they
   are not translated.
 
